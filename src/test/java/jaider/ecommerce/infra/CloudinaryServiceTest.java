@@ -30,6 +30,13 @@ class CloudinaryServiceTest {
     }
 
     @Test
+    void urlConTransformacionDeEntregaActual_extraePublicIdCorrecto() {
+        String url = "https://res.cloudinary.com/demo/image/upload/" + CloudinaryService.TRANSFORMACION_ENTREGA
+                + "/v1699999999/ecommerce/tienda/banners/abc123.webp";
+        assertThat(service.extractPublicId(url)).isEqualTo("ecommerce/tienda/banners/abc123");
+    }
+
+    @Test
     void urlSinTransformacion_extraePublicIdCorrecto() {
         // Formato de antes de agregar f_auto,q_auto — las imágenes ya subidas siguen así.
         String url = "https://res.cloudinary.com/demo/image/upload/v1699999999/"

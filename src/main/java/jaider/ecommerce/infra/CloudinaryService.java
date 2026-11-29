@@ -24,6 +24,15 @@ public class CloudinaryService {
     // hasta acá no se nota, y en cambio baja muchísimo lo que realmente ocupa en Cloudinary.
     private static final int LADO_MAXIMO_PX = 2000;
 
+    // Transformación de ENTREGA de toda imagen (ver uploadToFolder). f_auto elige el formato
+    // según el navegador; c_limit con el mismo lado máximo garantiza que ninguna conversión
+    // trabaje con la imagen gigante. Sin esto, una imagen subida antes de que existiera el límite
+    // de subida (ej. un banner de 9051x3397 con transparencia) se convertía a PNG para los
+    // navegadores sin WebP (Safari de macOS 10.15 o anterior), pasaba de 10 MB y Cloudinary
+    // respondía 400 ("File size too large"): la imagen no se veía en esas Mac.
+    static final String TRANSFORMACION_ENTREGA =
+            "f_auto,q_auto,c_limit,w_" + LADO_MAXIMO_PX + ",h_" + LADO_MAXIMO_PX;
+
     private final TenantCloudinaryClients clientes;
     private final TiendaRepository tiendaRepo;
     private final TenantCircuitBreaker circuitBreaker;
@@ -110,7 +119,7 @@ public class CloudinaryService {
         // perceptible y sin reconvertir nada a mano. Como queda guardado en la URL, todo el que
         // la use (tienda, admin, carrito) ya sale optimizado automáticamente.
         if (!esVideo) {
-            url = url.replaceFirst("/upload/", "/upload/f_auto,q_auto/");
+            url = url.replaceFirst("/upload/", "/upload/" + TRANSFORMACION_ENTREGA + "/");
         }
         log.info("Archivo ({}) subido a Cloudinary en {}: {}", resourceType, folder, url);
         return url;
@@ -173,8 +182,8 @@ public class CloudinaryService {
      * https://res.cloudinary.com/demo/image/upload/v1699999999/ecommerce/tienda/productos/42/abc123.jpg
      * -> ecommerce/tienda/productos/42/abc123
      *
-     * Las imágenes (no los videos) llevan además el segmento de transformación f_auto,q_auto
-     * antes de la versión (ver uploadToFolder) — el (?:[^/]+/)? opcional se lo salta también,
+     * Las imágenes (no los videos) llevan además el segmento de transformación
+     * (TRANSFORMACION_ENTREGA, antes solo f_auto,q_auto) antes de la versión (ver uploadToFolder) — el (?:[^/]+/)? opcional se lo salta también,
      * sin importar si está o no (URLs viejas, subidas antes de este cambio, no lo tienen).
      */
     // Visibilidad de paquete a propósito: CloudinaryServiceTest la prueba directo (es lógica de
