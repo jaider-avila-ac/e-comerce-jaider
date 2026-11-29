@@ -38,8 +38,10 @@ public class Producto {
     @Column(name = "prd_descripcion", columnDefinition = "text")
     private String descripcion;
 
+    // 0L por defecto: la creación mínima (solo nombre + categoría) todavía no trae precio, y la
+    // columna es NOT NULL — se completa después desde la tarjeta "Precio" del tablero.
     @Column(name = "prd_precio_centavos", nullable = false)
-    private Long precioCentavos;
+    private Long precioCentavos = 0L;
 
     @Column(name = "prd_precio_descuento_centavos")
     private Long precioDescuentoCentavos;

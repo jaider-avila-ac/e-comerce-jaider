@@ -89,6 +89,23 @@ public class ProductoService {
         tenantSupport.requireTenant(em);
         String tndId = TenantContext.get();
 
+        // Creación mínima (tablero por partes): nombre, slug, categoría y precio son lo único
+        // que el panel exige de entrada — sin esta validación, nombre/slug/catId ausentes
+        // revientan como una excepción de SQL cruda en vez de un 400 claro, y un precio ausente
+        // o en $0 crearía un producto "listo" sin jamás haber tenido precio real.
+        if (req.nombre() == null || req.nombre().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El nombre es obligatorio");
+        }
+        if (req.slug() == null || req.slug().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El slug es obligatorio");
+        }
+        if (req.catId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La categoría es obligatoria");
+        }
+        if (req.precio() == null || req.precio() <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El precio es obligatorio");
+        }
+
         Producto p = new Producto();
         p.setTndId(Long.parseLong(tndId));
         applyRequest(p, req);
