@@ -19,9 +19,9 @@ public class ClienteController {
         return service.getAll();
     }
 
-    @GetMapping("/{id}")
-    public Map<String, Object> getById(@PathVariable Long id) {
-        return service.getById(id);
+    @GetMapping("/{idOrUuid}")
+    public Map<String, Object> getById(@PathVariable String idOrUuid) {
+        return service.getById(idOrUuid);
     }
 
     @DeleteMapping("/{id}")

@@ -1,6 +1,7 @@
 package jaider.ecommerce.usuario.cliente;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.NoResultException;
 import jakarta.persistence.PersistenceContext;
 import jaider.ecommerce.shared.TenantSupport;
 import jaider.ecommerce.shared.interceptor.TenantContext;
@@ -32,6 +33,7 @@ public class ClienteService {
 
         List<Object[]> rows = em.createNativeQuery("""
             SELECT u.usr_id,
+                   u.usr_uuid,
                    u.usr_email,
                    u.usr_provider::text,
                    u.usr_activo,
@@ -80,10 +82,14 @@ public class ClienteService {
         return rows.stream().map(this::toCliente).toList();
     }
 
+    // Acepta tanto el id numérico (compatibilidad con links ya compartidos) como el uuid del
+    // cliente (URL "bonita" /clientes/<uuid> que usa el panel) — mismo criterio que
+    // PublicCatalogService.buscarPorIdOrSlug. Desactivar sigue recibiendo el id numérico real.
     @Transactional(readOnly = true)
-    public Map<String, Object> getById(Long id) {
+    public Map<String, Object> getById(String idOrUuid) {
         tenantSupport.requireTenant(em);
         Long tndId = tenantId();
+        Long id = resolverId(idOrUuid, tndId);
 
         // Perfil (nombre, apellido, telefono, documento, direcciones) es el mismo que ve
         // el propio cliente en /clientes/me — una sola fuente de verdad para ambos.
@@ -91,6 +97,24 @@ public class ClienteService {
         Map<String, Object> cliente = new LinkedHashMap<>(perfilService.fetchPerfil(id, tndId, false));
         cliente.putAll(fetchStatsAdmin(id, tndId));
         return cliente;
+    }
+
+    private Long resolverId(String idOrUuid, Long tndId) {
+        try {
+            return Long.parseLong(idOrUuid);
+        } catch (NumberFormatException e) {
+            try {
+                java.util.UUID uuid = java.util.UUID.fromString(idOrUuid);
+                Number id = (Number) em.createNativeQuery(
+                        "SELECT usr_id FROM usuarios WHERE usr_uuid = :uuid AND usr_tnd_id = :tndId")
+                        .setParameter("uuid", uuid)
+                        .setParameter("tndId", tndId)
+                        .getSingleResult();
+                return id.longValue();
+            } catch (IllegalArgumentException | NoResultException ex) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Cliente no encontrado");
+            }
+        }
     }
 
     private Map<String, Object> fetchStatsAdmin(Long id, Long tndId) {
@@ -157,18 +181,19 @@ public class ClienteService {
     private Map<String, Object> toCliente(Object[] row) {
         Map<String, Object> cliente = new LinkedHashMap<>();
         cliente.put("id", ((Number) row[0]).longValue());
-        cliente.put("email", row[1] != null ? row[1] : "");
-        cliente.put("provider", row[2] != null ? row[2] : "EMAIL");
-        cliente.put("activo", row[3]);
-        cliente.put("creado_en", row[4]);
-        cliente.put("nombre", row[5] != null ? row[5] : "");
-        cliente.put("apellido", row[6] != null ? row[6] : "");
-        cliente.put("total_pedidos", ((Number) row[7]).longValue());
-        cliente.put("total_gastado", ((Number) row[8]).longValue() / 100L);
-        cliente.put("telefono", row[9]);
-        cliente.put("tipo_documento", row[10]);
-        cliente.put("numero_documento", row[11]);
-        cliente.put("ciudad", row[12]);
+        cliente.put("uuid", row[1].toString());
+        cliente.put("email", row[2] != null ? row[2] : "");
+        cliente.put("provider", row[3] != null ? row[3] : "EMAIL");
+        cliente.put("activo", row[4]);
+        cliente.put("creado_en", row[5]);
+        cliente.put("nombre", row[6] != null ? row[6] : "");
+        cliente.put("apellido", row[7] != null ? row[7] : "");
+        cliente.put("total_pedidos", ((Number) row[8]).longValue());
+        cliente.put("total_gastado", ((Number) row[9]).longValue() / 100L);
+        cliente.put("telefono", row[10]);
+        cliente.put("tipo_documento", row[11]);
+        cliente.put("numero_documento", row[12]);
+        cliente.put("ciudad", row[13]);
         return cliente;
     }
 

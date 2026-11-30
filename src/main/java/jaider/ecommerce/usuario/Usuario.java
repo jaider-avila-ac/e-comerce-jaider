@@ -19,6 +19,12 @@ public class Usuario {
     @Column(name = "usr_id")
     private Long id;
 
+    // Generado por la base de datos (gen_random_uuid(), ver migration V3) — identificador para
+    // exponer en URLs del panel admin (/clientes/<uuid>) en vez del usr_id secuencial. usr_id
+    // sigue siendo la llave primaria real, usada por todas las FK — esto es solo una columna más.
+    @Column(name = "usr_uuid", insertable = false, updatable = false)
+    private java.util.UUID uuid;
+
     @Column(name = "usr_email", length = 191, nullable = false)
     private String email;
 
