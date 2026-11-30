@@ -53,22 +53,27 @@ public class ProductoService {
 
     // ─── Queries ──────────────────────────────────────────────────────────────
 
+    private static final java.util.Set<String> ORDENES_VALIDOS = java.util.Set.of("nombre", "fecha");
+
     @Transactional(readOnly = true)
-    public PageResponse<ProductoResponse> search(Long catId, Boolean activo, String q, int page, int size) {
+    public PageResponse<ProductoResponse> search(Long catId, Boolean activo, String q, String sort, int page, int size) {
         tenantSupport.requireTenant(em);
         String tenantId = TenantContext.get();
         String qNorm = (q == null || q.isBlank()) ? null : q.trim();
+        // Validado contra una lista blanca acá, no solo en el front — el front decide qué botón
+        // mostrar, pero cualquiera puede llamar la API directo con cualquier valor.
+        String sortNorm = ORDENES_VALIDOS.contains(sort) ? sort : "fecha";
 
         long version = catalogCache.currentVersion(tenantId);
         String cacheKey = catalogCache.key(tenantId, version, "admin-productos",
                 String.valueOf(catId), String.valueOf(activo), qNorm == null ? "-" : qNorm,
-                "p" + page, "s" + size);
+                sortNorm, "p" + page, "s" + size);
 
         return catalogCache.getOrLoad(cacheKey, Duration.ofMinutes(2), () -> {
             Pageable pageable = PageRequest.of(page, size);
             // false, false: el admin siempre debe ver los productos sin empaque y los de una
             // categoría desactivada, para poder corregirlos.
-            Page<Producto> result = productoRepo.search(catId, activo, qNorm, false, false, pageable);
+            Page<Producto> result = productoRepo.search(catId, activo, qNorm, false, false, sortNorm, pageable);
             List<ProductoResponse> content = result.getContent().stream().map(this::toResponse).toList();
             return new PageResponse<>(content, result.getNumber(), result.getSize(),
                     result.getTotalElements(), result.getTotalPages());

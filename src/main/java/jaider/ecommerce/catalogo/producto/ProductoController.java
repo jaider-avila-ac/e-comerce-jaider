@@ -17,9 +17,10 @@ public class ProductoController {
             @RequestParam(required = false) Long catId,
             @RequestParam(required = false) Boolean activo,
             @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "fecha") String sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return service.search(catId, activo, q, page, size);
+        return service.search(catId, activo, q, sort, page, size);
     }
 
     @GetMapping("/{id}")

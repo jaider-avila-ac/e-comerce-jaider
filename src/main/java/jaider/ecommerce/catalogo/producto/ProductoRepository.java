@@ -71,7 +71,10 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
               )
               AND (:exigeEmpaqueValido = false OR (p.prd_empaque_id IS NOT NULL AND te.tep_activo = true))
               AND (:soloConCategoriaActiva = false OR COALESCE(cat.cat_activo, false) = true)
-            ORDER BY p.prd_creado_en DESC
+            ORDER BY
+              CASE WHEN :sort = 'nombre' THEN p.prd_nombre END ASC,
+              CASE WHEN :sort = 'fecha' OR :sort IS NULL THEN p.prd_creado_en END DESC,
+              p.prd_id DESC
             """,
         countQuery = """
             SELECT COUNT(*) FROM productos p
@@ -90,8 +93,13 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
             """,
         nativeQuery = true
     )
+    // sort: "nombre" (A-Z) o "fecha" (más reciente primero, default) — se decide en SQL con
+    // columnas CASE condicionales en vez de armar el ORDER BY por concatenación de texto, así
+    // sigue siendo una query parametrizada normal (sin riesgo de inyección por nombre de
+    // columna). Siempre se desempata por prd_id para que la paginación sea estable.
     Page<Producto> search(@Param("catId") Long catId, @Param("activo") Boolean activo,
                            @Param("q") String q, @Param("exigeEmpaqueValido") boolean exigeEmpaqueValido,
                            @Param("soloConCategoriaActiva") boolean soloConCategoriaActiva,
+                           @Param("sort") String sort,
                            Pageable pageable);
 }

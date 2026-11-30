@@ -116,7 +116,7 @@ public class PublicCatalogService {
         Boolean activo = true;
         String qNorm = (q == null || q.isBlank()) ? null : q.trim();
         var pageable = org.springframework.data.domain.PageRequest.of(page, size);
-        var result = prodRepo.search(catId, activo, qNorm, exigeEmpaqueValido(), true, pageable);
+        var result = prodRepo.search(catId, activo, qNorm, exigeEmpaqueValido(), true, "fecha", pageable);
 
         List<PublicProductoResponse> content = enrich(result.getContent());
         return new jaider.ecommerce.shared.dto.PageResponse<>(
