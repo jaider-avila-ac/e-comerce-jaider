@@ -86,6 +86,15 @@ public class ReporteController {
         return service.productosMasVendidos(mes, colaboradorId, sucursalId);
     }
 
+    @GetMapping("/ventas-detalle")
+    // SUPERADMIN nunca llega hasta acá: SecurityConfig ya lo excluye de todo /api/v1/** salvo
+    // /api/v1/superadmin/** y su propia cuenta (me/logout).
+    @PreAuthorize("hasRole('ADMIN')")
+    public List<Map<String, Object>> ventasDetalle(@RequestParam(required = false) String mes,
+            @RequestParam(required = false) Long colaboradorId, @RequestParam(required = false) Long sucursalId) {
+        return service.ventasDetalle(mes, colaboradorId, sucursalId);
+    }
+
     @GetMapping("/ventas-por-categoria")
     // SUPERADMIN nunca llega hasta acá: SecurityConfig ya lo excluye de todo /api/v1/** salvo
     // /api/v1/superadmin/** y su propia cuenta (me/logout).

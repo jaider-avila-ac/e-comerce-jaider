@@ -222,6 +222,65 @@ public class ReporteService {
         return result;
     }
 
+    // ─── Detalle de ventas (línea por línea) ──────────────────────────────────
+
+    @Transactional(readOnly = true)
+    @SuppressWarnings("unchecked")
+    public List<Map<String, Object>> ventasDetalle(String mes, Long colaboradorId, Long sucursalId) {
+        tenantSupport.requireTenant(em);
+        Periodo periodo = periodo(mes);
+        String where = (periodo.hasRange() ? "AND p.ped_creado_en >= :start AND p.ped_creado_en < :end " : "")
+                + " AND (CAST(:colaboradorId AS BIGINT) IS NULL OR p.ped_colaborador_id = CAST(:colaboradorId AS BIGINT)) "
+                + " AND (CAST(:sucursalId AS BIGINT) IS NULL OR p.ped_sucursal_id = CAST(:sucursalId AS BIGINT)) ";
+
+        // Igual que productosMasVendidos: el descuento es del pedido completo, no por ítem (no
+        // se guarda por separado en pi_descuento_unitario_centavos), así que se reparte
+        // proporcional al peso de este ítem en el subtotal de SU pedido.
+        List<Object[]> rows = em.createNativeQuery("""
+            SELECT
+              p.ped_numero,
+              p.ped_creado_en,
+              pi.pi_nombre_snap,
+              pi.pi_variantes_snap ->> 'talla'  AS talla,
+              pi.pi_variantes_snap ->> 'color'  AS color,
+              pi.pi_cantidad,
+              pi.pi_precio_unitario_centavos,
+              pi.pi_subtotal_centavos,
+              ROUND(pi.pi_subtotal_centavos
+                  * p.ped_descuento_centavos
+                  / NULLIF(p.ped_subtotal_centavos, 0)::numeric)            AS descuento_centavos,
+              p.ped_cupon_codigo
+            FROM pedido_items pi
+            JOIN pedidos p ON p.ped_id = pi.pi_ped_id
+            WHERE p.ped_estado IN ('preparando', 'enviado', 'entregado')
+            """ + where + """
+            ORDER BY p.ped_creado_en DESC
+            LIMIT 200
+            """)
+            .unwrap(org.hibernate.query.NativeQuery.class)
+            .setProperties(periodo.params())
+            .setParameter("colaboradorId", colaboradorId)
+            .setParameter("sucursalId", sucursalId)
+            .getResultList();
+
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (Object[] r : rows) {
+            Map<String, Object> item = new java.util.LinkedHashMap<>();
+            item.put("numero",    r[0]);
+            item.put("fecha",     r[1]);
+            item.put("nombre",    r[2]);
+            item.put("talla",     r[3]);
+            item.put("color",     r[4]);
+            item.put("cantidad",  ((Number) r[5]).intValue());
+            item.put("precio",    ((Number) r[6]).longValue() / 100L);
+            item.put("subtotal",  ((Number) r[7]).longValue() / 100L);
+            item.put("descuento", r[8] != null ? ((Number) r[8]).longValue() / 100L : 0L);
+            item.put("cupon_codigo", r[9]);
+            result.add(item);
+        }
+        return result;
+    }
+
     // ─── Ventas por categoría ─────────────────────────────────────────────────
 
     @Transactional(readOnly = true)
