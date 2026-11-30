@@ -20,11 +20,25 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
 
     // Solo la usa el catálogo PÚBLICO (PublicCatalogService.getProductos) — por eso filtra
     // p.activo=true directo en la query, a diferencia de search()/findAllOrdered(), que también
-    // usa el admin y necesita poder ver productos inactivos.
-    @Query("SELECT p FROM Producto p WHERE p.catId = :catId AND p.activo = true ORDER BY p.nombre ASC")
+    // usa el admin y necesita poder ver productos inactivos. También exige que la categoría
+    // siga activa: un link directo a /catalogo?categoria=<slug-desactivado> no debe seguir
+    // mostrando sus productos (mismo criterio que search() con soloConCategoriaActiva=true).
+    @Query("""
+        SELECT p FROM Producto p
+        WHERE p.catId = :catId AND p.activo = true
+          AND EXISTS (SELECT 1 FROM Categoria c WHERE c.id = p.catId AND c.activo = true)
+        ORDER BY p.nombre ASC
+        """)
     List<Producto> findByCatId(@Param("catId") Long catId);
 
-    @Query("SELECT p FROM Producto p WHERE p.activo = true ORDER BY p.creadoEn DESC")
+    // Solo la usa el catálogo PÚBLICO (PublicCatalogService) — por eso también exige que la
+    // categoría del producto siga activa, mismo criterio que findByCatId()/search().
+    @Query("""
+        SELECT p FROM Producto p
+        WHERE p.activo = true
+          AND EXISTS (SELECT 1 FROM Categoria c WHERE c.id = p.catId AND c.activo = true)
+        ORDER BY p.creadoEn DESC
+        """)
     List<Producto> findActivos();
 
     // Usada por el listado paginado del admin. Búsqueda por texto vía prd_tsv
@@ -38,10 +52,15 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
     // excluye del catálogo público como red de seguridad, aunque en el flujo normal esto no
     // debería pasar (activar 'envia' ya exige que todo producto activo tenga empaque, ver
     // TiendaConfigService.validarListaParaEnvia; esto cubre un producto creado DESPUÉS de activar).
+    // soloConCategoriaActiva: SOLO lo usa el catálogo PÚBLICO, mismo criterio que
+    // exigeEmpaqueValido — el admin necesita seguir viendo productos de una categoría
+    // desactivada para poder corregirlos o reasignarlos, pero en la tienda no deben aparecer
+    // ni en "todo el catálogo" ni en la búsqueda (ver PublicCatalogService).
     @Query(
         value = """
             SELECT p.* FROM productos p
             LEFT JOIN tienda_empaques te ON te.tep_id = p.prd_empaque_id
+            LEFT JOIN categorias cat ON cat.cat_id = p.prd_cat_id
             WHERE (:catId IS NULL OR p.prd_cat_id = :catId)
               AND (:activo IS NULL OR p.prd_activo = :activo)
               AND (
@@ -51,11 +70,13 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
                 OR p.prd_slug ILIKE CONCAT('%', :q, '%')
               )
               AND (:exigeEmpaqueValido = false OR (p.prd_empaque_id IS NOT NULL AND te.tep_activo = true))
+              AND (:soloConCategoriaActiva = false OR COALESCE(cat.cat_activo, false) = true)
             ORDER BY p.prd_creado_en DESC
             """,
         countQuery = """
             SELECT COUNT(*) FROM productos p
             LEFT JOIN tienda_empaques te ON te.tep_id = p.prd_empaque_id
+            LEFT JOIN categorias cat ON cat.cat_id = p.prd_cat_id
             WHERE (:catId IS NULL OR p.prd_cat_id = :catId)
               AND (:activo IS NULL OR p.prd_activo = :activo)
               AND (
@@ -65,10 +86,12 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
                 OR p.prd_slug ILIKE CONCAT('%', :q, '%')
               )
               AND (:exigeEmpaqueValido = false OR (p.prd_empaque_id IS NOT NULL AND te.tep_activo = true))
+              AND (:soloConCategoriaActiva = false OR COALESCE(cat.cat_activo, false) = true)
             """,
         nativeQuery = true
     )
     Page<Producto> search(@Param("catId") Long catId, @Param("activo") Boolean activo,
                            @Param("q") String q, @Param("exigeEmpaqueValido") boolean exigeEmpaqueValido,
+                           @Param("soloConCategoriaActiva") boolean soloConCategoriaActiva,
                            Pageable pageable);
 }

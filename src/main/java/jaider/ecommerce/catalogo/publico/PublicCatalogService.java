@@ -116,7 +116,7 @@ public class PublicCatalogService {
         Boolean activo = true;
         String qNorm = (q == null || q.isBlank()) ? null : q.trim();
         var pageable = org.springframework.data.domain.PageRequest.of(page, size);
-        var result = prodRepo.search(catId, activo, qNorm, exigeEmpaqueValido(), pageable);
+        var result = prodRepo.search(catId, activo, qNorm, exigeEmpaqueValido(), true, pageable);
 
         List<PublicProductoResponse> content = enrich(result.getContent());
         return new jaider.ecommerce.shared.dto.PageResponse<>(
@@ -176,7 +176,13 @@ public class PublicCatalogService {
                 .filter(Producto::isActivo)
                 .filter(prod -> filtrarSinEmpaqueSiEnvia(List.of(prod)).size() == 1)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Producto no encontrado"));
-        Categoria cat = catRepo.findById(p.getCatId()).orElse(null);
+        // Una categoría desactivada oculta el catálogo/navegación (ver getProductos/getFiltros),
+        // pero el producto seguía siendo activo por su cuenta — sin este filtro, un link directo
+        // (compartido, indexado en buscadores) lo dejaba ver y comprar igual, aunque el admin
+        // haya apagado toda la categoría a propósito.
+        Categoria cat = catRepo.findById(p.getCatId())
+                .filter(Categoria::isActivo)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Producto no encontrado"));
         Subcategoria sub = p.getSubId() != null ? subRepo.findById(p.getSubId()).orElse(null) : null;
         Set<Long> masVendidosIds = loadMasVendidosIds(List.of(p.getId()));
         ResenaService.ResenaResumen resumen = resenaService.resumenBulk(List.of(p.getId())).get(p.getId());

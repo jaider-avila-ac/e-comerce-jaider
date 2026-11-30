@@ -39,9 +39,14 @@ public class CarritoService {
 
         Object[] prd;
         try {
+            // cat_activo también cuenta: una categoría desactivada retira sus productos de la
+            // venta igual que si cada uno se hubiera desactivado uno por uno (ver
+            // PublicCatalogService.getProductoByIdOrSlug, mismo criterio).
             prd = (Object[]) em.createNativeQuery("""
-                SELECT COALESCE(prd_precio_descuento_centavos, prd_precio_centavos), prd_activo
-                FROM productos WHERE prd_id = :prdId
+                SELECT COALESCE(p.prd_precio_descuento_centavos, p.prd_precio_centavos),
+                       p.prd_activo AND COALESCE(c.cat_activo, false)
+                FROM productos p LEFT JOIN categorias c ON c.cat_id = p.prd_cat_id
+                WHERE p.prd_id = :prdId
                 """)
                 .setParameter("prdId", prdId)
                 .getSingleResult();
@@ -214,7 +219,7 @@ public class CarritoService {
     private Map<String, Object> buildCarrito(Long carId, Long tndId) {
         List<Object[]> rows = em.createNativeQuery("""
             SELECT ci.ci_id, ci.ci_prd_id, ci.ci_cantidad, ci.ci_precio_snap_centavos,
-                   p.prd_nombre, p.prd_activo, p.prd_slug,
+                   p.prd_nombre, p.prd_activo AND COALESCE(c.cat_activo, false), p.prd_slug,
                    v.var_talla, v.var_color,
                    p.prd_ficha_tecnica ->> 'marca' AS marca,
                    COALESCE(
@@ -232,6 +237,7 @@ public class CarritoService {
                    ) AS stock_disponible
             FROM carrito_items ci
             JOIN productos p ON p.prd_id = ci.ci_prd_id
+            LEFT JOIN categorias c ON c.cat_id = p.prd_cat_id
             LEFT JOIN variantes v ON v.var_id = ci.ci_var_id
             WHERE ci.ci_car_id = :carId
             ORDER BY ci.ci_agregado_en ASC
@@ -310,10 +316,15 @@ public class CarritoService {
         List<ValidarItemResult> result = new ArrayList<>();
 
         for (ValidarCarritoRequest.Item item : items) {
-            // Verificar si el producto existe y está activo (RLS filtra por tenant)
+            // Verificar si el producto existe, está activo y su categoría también lo está (RLS
+            // filtra por tenant) — una categoría desactivada retira sus productos de la venta
+            // igual que si cada uno se hubiera desactivado uno por uno (ver también
+            // PublicCatalogService.getProductoByIdOrSlug y addItem, mismo criterio).
             @SuppressWarnings("unchecked")
             List<Object> prdRows = em.createNativeQuery(
-                    "SELECT prd_activo FROM productos WHERE prd_id = :id"
+                    "SELECT p.prd_activo AND COALESCE(c.cat_activo, false) " +
+                    "FROM productos p LEFT JOIN categorias c ON c.cat_id = p.prd_cat_id " +
+                    "WHERE p.prd_id = :id"
             ).setParameter("id", item.productId()).getResultList();
             Boolean productoActivo = prdRows.isEmpty() ? null : (Boolean) prdRows.get(0);
 

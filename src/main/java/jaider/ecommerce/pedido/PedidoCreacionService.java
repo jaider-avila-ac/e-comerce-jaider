@@ -541,7 +541,7 @@ public class PedidoCreacionService {
     private List<ItemCarrito> cargarCarritoValidado(Long usrId) {
         List<Object[]> rows = em.createNativeQuery("""
                 SELECT ci.ci_prd_id, ci.ci_var_id, ci.ci_cantidad, ci.ci_precio_snap_centavos,
-                       p.prd_nombre, p.prd_activo, v.var_talla, v.var_color,
+                       p.prd_nombre, p.prd_activo AND COALESCE(cat.cat_activo, false), v.var_talla, v.var_color,
                        COALESCE(
                            (SELECT pi_url FROM producto_imagenes
                              WHERE pi_prd_id = p.prd_id AND pi_tipo = 'imagen' AND pi_var_id = ci.ci_var_id
@@ -558,6 +558,7 @@ public class PedidoCreacionService {
                 FROM carrito_items ci
                 JOIN carritos c ON c.car_id = ci.ci_car_id
                 JOIN productos p ON p.prd_id = ci.ci_prd_id
+                LEFT JOIN categorias cat ON cat.cat_id = p.prd_cat_id
                 LEFT JOIN variantes v ON v.var_id = ci.ci_var_id
                 WHERE c.car_usr_id = :usrId
                 ORDER BY ci.ci_agregado_en ASC

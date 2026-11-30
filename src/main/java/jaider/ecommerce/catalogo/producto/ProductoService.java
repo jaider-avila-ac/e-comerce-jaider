@@ -66,8 +66,9 @@ public class ProductoService {
 
         return catalogCache.getOrLoad(cacheKey, Duration.ofMinutes(2), () -> {
             Pageable pageable = PageRequest.of(page, size);
-            // false: el admin siempre debe ver los productos sin empaque, para poder corregirlos.
-            Page<Producto> result = productoRepo.search(catId, activo, qNorm, false, pageable);
+            // false, false: el admin siempre debe ver los productos sin empaque y los de una
+            // categoría desactivada, para poder corregirlos.
+            Page<Producto> result = productoRepo.search(catId, activo, qNorm, false, false, pageable);
             List<ProductoResponse> content = result.getContent().stream().map(this::toResponse).toList();
             return new PageResponse<>(content, result.getNumber(), result.getSize(),
                     result.getTotalElements(), result.getTotalPages());
