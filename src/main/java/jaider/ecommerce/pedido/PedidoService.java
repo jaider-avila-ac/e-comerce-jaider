@@ -150,17 +150,31 @@ public class PedidoService {
 
     // ─── Detalle ───────────────────────────────────────────────────────────
 
+    // Acepta tanto el id numérico (compatibilidad con links ya compartidos/indexados) como el
+    // número de pedido (URL "bonita" /pedidos/ECM-1-... que usa el panel) — mismo criterio que
+    // PublicCatalogService.buscarPorIdOrSlug. Las demás acciones sobre un pedido (cambiar
+    // estado, etc.) siguen recibiendo el id numérico real, que el panel ya conoce después de
+    // esta primera carga — no hacía falta cambiar esos endpoints.
     @Transactional(readOnly = true)
-    public PedidoResponse getById(Long id) {
+    public PedidoResponse getById(String idOrNumero) {
         tenantSupport.requireTenant(em);
 
-        Pedido p = pedidoRepo.findById(id)
+        Pedido p = buscarPorIdOrNumero(idOrNumero)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pedido no encontrado"));
+        Long id = p.getId();
 
         Map<Long, String[]> clientMap = loadClientInfo(Set.of(p.getUsrId()));
         List<PedidoItem> items = itemRepo.findByPedIdOrderByIdAsc(id);
 
         return toResponse(p, clientMap.get(p.getUsrId()), items);
+    }
+
+    private java.util.Optional<Pedido> buscarPorIdOrNumero(String idOrNumero) {
+        try {
+            return pedidoRepo.findById(Long.parseLong(idOrNumero));
+        } catch (NumberFormatException e) {
+            return pedidoRepo.findByNumero(idOrNumero);
+        }
     }
 
     // ─── Cambio de estado ──────────────────────────────────────────────────

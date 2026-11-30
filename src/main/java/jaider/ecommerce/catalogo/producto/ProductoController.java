@@ -23,9 +23,9 @@ public class ProductoController {
         return service.search(catId, activo, q, sort, page, size);
     }
 
-    @GetMapping("/{id}")
-    public ProductoResponse getById(@PathVariable Long id) {
-        return service.getById(id);
+    @GetMapping("/{idOrSlug}")
+    public ProductoResponse getById(@PathVariable String idOrSlug) {
+        return service.getById(idOrSlug);
     }
 
     @PostMapping

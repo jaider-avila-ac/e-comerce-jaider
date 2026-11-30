@@ -80,12 +80,24 @@ public class ProductoService {
         }, new TypeReference<PageResponse<ProductoResponse>>() {});
     }
 
+    // Acepta tanto el id numérico (compatibilidad con links ya compartidos/indexados) como el
+    // slug (URL "bonita" /productos/nombre-del-producto/editar que usa el panel) — mismo
+    // criterio que PublicCatalogService.buscarPorIdOrSlug. Guardar/eliminar siguen recibiendo el
+    // id numérico real, que el panel ya conoce después de esta primera carga.
     @Transactional(readOnly = true)
-    public ProductoResponse getById(Long id) {
+    public ProductoResponse getById(String idOrSlug) {
         tenantSupport.requireTenant(em);
-        Producto p = productoRepo.findById(id)
+        Producto p = buscarPorIdOrSlug(idOrSlug)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Producto no encontrado"));
         return toResponse(p);
+    }
+
+    private java.util.Optional<Producto> buscarPorIdOrSlug(String idOrSlug) {
+        try {
+            return productoRepo.findById(Long.parseLong(idOrSlug));
+        } catch (NumberFormatException e) {
+            return productoRepo.findBySlug(idOrSlug);
+        }
     }
 
     // ─── Mutations ────────────────────────────────────────────────────────────

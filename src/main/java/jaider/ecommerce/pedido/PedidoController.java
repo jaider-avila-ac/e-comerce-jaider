@@ -42,9 +42,9 @@ public class PedidoController {
         return pedidoService.listarColaboradores();
     }
 
-    @GetMapping("/{id}")
-    public PedidoResponse getById(@PathVariable Long id) {
-        return pedidoService.getById(id);
+    @GetMapping("/{idOrNumero}")
+    public PedidoResponse getById(@PathVariable String idOrNumero) {
+        return pedidoService.getById(idOrNumero);
     }
 
     @PatchMapping("/{id}/estado")

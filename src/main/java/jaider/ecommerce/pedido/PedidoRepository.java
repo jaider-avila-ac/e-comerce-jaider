@@ -144,6 +144,11 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
 
     Optional<Pedido> findByNumeroAndUsrId(String numero, Long usrId);
 
+    // Detalle en el panel admin por número de pedido (URL "bonita" /pedidos/ECM-1-...) — a
+    // diferencia de findByNumeroAndUsrId, sin usrId: el admin puede ver cualquier pedido de su
+    // tienda, no solo los de un cliente puntual. RLS ya filtra por tenant.
+    Optional<Pedido> findByNumero(String numero);
+
     @Modifying(clearAutomatically = true)
     @Query(value = """
             UPDATE pedidos
