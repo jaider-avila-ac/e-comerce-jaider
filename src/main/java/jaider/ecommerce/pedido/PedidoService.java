@@ -207,6 +207,9 @@ public class PedidoService {
         // paso de avance normal, no en corregirEstado() (esa es la vía de override explícito del
         // admin para casos excepcionales, y no debe quedar más restringida que antes).
         if (("preparando".equals(estado) || "enviado".equals(estado)) && p.getColaboradorId() == null) {
+            autoAsignarUnicoColaboradorSiAplica(p, adminId);
+        }
+        if (("preparando".equals(estado) || "enviado".equals(estado)) && p.getColaboradorId() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Asigna un responsable a este pedido antes de marcarlo como " + estado);
         }
@@ -313,6 +316,22 @@ public class PedidoService {
     }
 
     // ─── Responsable del pedido ─────────────────────────────────────────────
+
+    /** Si la tienda solo tiene UN colaborador activo (caso típico de una tienda chica recién
+     *  empezando, ej. Duo Chic), no tiene sentido preguntar "¿a quién se lo asignas?" — no hay
+     *  elección real que hacer. Se asigna solo, en silencio, igual que si hubiera hecho clic en
+     *  "Hacerme responsable". En cuanto haya 2 o más colaboradores activos, esto deja de aplicar
+     *  y vuelve a exigirse la elección explícita (ver updateEstado/asignar). */
+    private void autoAsignarUnicoColaboradorSiAplica(Pedido p, Long adminId) {
+        List<Map<String, Object>> colaboradores = listarColaboradores();
+        if (colaboradores.size() != 1) return;
+        Long unicoId = ((Number) colaboradores.get(0).get("id")).longValue();
+        pedidoRepo.asignarColaborador(p.getId(), unicoId);
+        p.setColaboradorId(unicoId);
+        p.setSucursalId(resolverSucursalIdDeColaborador(unicoId));
+        auditoriaService.registrar(p.getTndId(), adminId != null ? adminId : unicoId, "pedido.asignado", "pedido",
+                p.getId(), Map.of("auto", "unico_colaborador_activo"));
+    }
 
     /** Cualquier miembro del staff puede tomar un pedido sin asignar. Si ya lo tiene otro
      *  colaborador, se rechaza — evita que dos personas gestionen el mismo pedido a la vez. */
